@@ -1,6 +1,7 @@
 {
   "domain": "dwd_global_rad",
   "name": "DWD Global Radiation Forecasts and Data",
+  "after_dependencies": ["hassio"],
   "codeowners": ["@aschmere"],
   "config_flow": true,
   "dependencies": [],
