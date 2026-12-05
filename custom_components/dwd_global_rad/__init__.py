@@ -5,13 +5,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_NAME, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
 from .api_client import DWDGlobalRadAPIClient
@@ -30,67 +28,38 @@ PLATFORMS: list[Platform] = [Platform.SENSOR]
 _LOGGER = logging.getLogger(__name__)
 
 
+ADDON_STATE_STARTED = "started"
+
+
+def _get_supervisor_client(hass: HomeAssistant):
+    """Return Home Assistant's Supervisor client.
+
+    The client talks to the Supervisor through Home Assistant's own
+    connection, so no SUPERVISOR_TOKEN is read from the environment here.
+    The imports are local because the Supervisor is only needed (and only
+    available) when the API server runs as an app next to Home Assistant.
+    """
+    # pylint: disable=import-outside-toplevel
+    from homeassistant.components.hassio import get_supervisor_client
+    from homeassistant.helpers.hassio import is_hassio
+
+    if not is_hassio(hass):
+        _LOGGER.error("Supervisor is not available on this installation")
+        raise ConfigEntryNotReady("Supervisor is not available on this installation")
+    return get_supervisor_client(hass)
+
+
 async def get_addon_info(hass: HomeAssistant, addon_slug: str):
-    """Fetch add-on information from the Supervisor API."""
-    supervisor_token = os.getenv("SUPERVISOR_TOKEN")
-    if not supervisor_token:
-        _LOGGER.error("Supervisor token not found in environment variables")
-        raise ConfigEntryNotReady("Supervisor token not found in environment variables")
+    """Fetch add-on information through the Supervisor client."""
+    # pylint: disable=import-outside-toplevel
+    from aiohasupervisor import SupervisorError
 
-    supervisor_host = os.getenv("SUPERVISOR")
-    url = f"http://{supervisor_host}/addons/{addon_slug}/info"
-    headers = {
-        "Authorization": f"Bearer {supervisor_token}",
-        "Content-Type": "application/json",
-    }
-
-    session = async_get_clientsession(hass)
-    async with asyncio.timeout(
-        10
-    ):  # Replacing async_timeout.timeout with asyncio.timeout
-        async with session.get(url, headers=headers) as response:
-            response_text = await response.text()
-            if response.status != 200:
-                raise ConfigEntryNotReady(
-                    f"Error fetching add-on info: {response.status} - {response_text}"
-                )
-            data = await response.json()
-            return data["data"]
-
-
-async def get_addon_config(hass: HomeAssistant, addon_slug: str):
-    """Fetch add-on configuration from Supervisor."""
+    client = _get_supervisor_client(hass)
     try:
-        supervisor_token = os.getenv("SUPERVISOR_TOKEN")
-        if not supervisor_token:
-            _LOGGER.error("Supervisor token not found in environment variables")
-            raise ConfigEntryNotReady(
-                "Supervisor token not found in environment variables"
-            )
-
-        supervisor_host = os.getenv("SUPERVISOR")
-        url = f"http://{supervisor_host}/addons/{addon_slug}/info"
-        headers = {
-            "Authorization": f"Bearer {supervisor_token}",
-            "Content-Type": "application/json",
-        }
-
-        session = async_get_clientsession(hass)
-        _LOGGER.debug(f"Requesting add-on info from URL: {url} with headers: {headers}")
-        async with session.get(url, headers=headers) as response:
-            response_text = await response.text()
-            _LOGGER.debug(
-                f"Received response status: {response.status}, body: {response_text}"
-            )
-            if response.status != 200:
-                raise ConfigEntryNotReady(
-                    f"Error fetching add-on config: {response.status} - {response_text}"
-                )
-            data = await response.json()
-            return data["data"]
-    except Exception as e:
-        _LOGGER.error(f"Error fetching add-on configuration: {e}")
-        raise ConfigEntryNotReady(f"Error fetching add-on configuration: {e}")
+        return await client.addons.addon_info(addon_slug)
+    except SupervisorError as err:
+        _LOGGER.error("Error fetching add-on info for %s: %s", addon_slug, err)
+        raise ConfigEntryNotReady(f"Error fetching add-on info: {err}") from err
 
 
 async def update_listener(hass, entry):
@@ -127,12 +96,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     port_number = hass.data[DOMAIN]["port_number"]
 
     if use_addon:
-        addon_info = await get_addon_config(hass, ADDON_SLUG)
-        if not addon_info:
-            raise ConfigEntryNotReady("No configuration found for the add-on")
+        addon_info = await get_addon_info(hass, ADDON_SLUG)
 
-        hostname = addon_info.get("hostname")
-        port_number = next(iter(addon_info.get("network", {}).values()), 5001)
+        hostname = addon_info.hostname
+        port_number = next(iter((addon_info.network or {}).values()), 5001)
 
         # Ensure the add-on is started
         await ensure_addon_started(hass, ADDON_SLUG)
@@ -224,34 +191,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def start_addon(hass: HomeAssistant, addon_slug: str):
-    """Start the add-on using the Supervisor API."""
-    supervisor_token = os.getenv("SUPERVISOR_TOKEN")
-    if not supervisor_token:
-        _LOGGER.error("Supervisor token not found in environment variables")
-        raise ConfigEntryNotReady("Supervisor token not found in environment variables")
+    """Start the add-on through the Supervisor client."""
+    # pylint: disable=import-outside-toplevel
+    from aiohasupervisor import SupervisorError
 
-    supervisor_host = os.getenv("SUPERVISOR")
-    url = f"http://{supervisor_host}/addons/{addon_slug}/start"
-    headers = {
-        "Authorization": f"Bearer {supervisor_token}",
-        "Content-Type": "application/json",
-    }
-
-    session = async_get_clientsession(hass)
+    client = _get_supervisor_client(hass)
     try:
-        async with asyncio.timeout(
-            10
-        ):  # Use asyncio.timeout instead of async_timeout.timeout
-            async with session.post(url, headers=headers) as response:
-                response_text = await response.text()
-                if response.status != 200:
-                    raise ConfigEntryNotReady(
-                        f"Error starting add-on: {response.status} - {response_text}"
-                    )
-                return await response.json()
-    except TimeoutError:
-        _LOGGER.error(f"Timeout occurred when starting add-on {addon_slug}")
-        raise ConfigEntryNotReady(f"Timeout occurred when starting add-on {addon_slug}")
+        await client.addons.start_addon(addon_slug)
+    except SupervisorError as err:
+        _LOGGER.error("Error starting add-on %s: %s", addon_slug, err)
+        raise ConfigEntryNotReady(f"Error starting add-on: {err}") from err
 
 
 # Updated function to ensure the add-on is started
@@ -261,7 +210,7 @@ async def ensure_addon_started(
     """Ensure the add-on is started using the Supervisor API."""
     for attempt in range(retries):
         addon_info = await get_addon_info(hass, addon_slug)
-        if addon_info["state"] == "started":
+        if addon_info.state == ADDON_STATE_STARTED:
             _LOGGER.debug("Add-on %s is already started", addon_slug)
             return
         _LOGGER.debug("Starting add-on %s", addon_slug)
