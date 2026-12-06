@@ -12,4 +12,7 @@ The DWD Global Radiation Home Assistant Integration is a custom component that a
 - This integration is in an early draft state and the documentation is actively being worked on. More detailed instructions and examples will be added soon.
 - For any issues or questions, please refer to the [README](https://github.com/aschmere/dwd_global_rad_hass/blob/main/README.md) or open an issue on the repository.
 
+## Data Source and Disclaimer
+Data source: Deutscher Wetterdienst (DWD), [Open Data server](https://opendata.dwd.de), subject to DWD's [terms of use](https://www.dwd.de/copyright). This is an independent community project and is not affiliated with or endorsed by Deutscher Wetterdienst.
+
 For more details, visit the [README](https://github.com/aschmere/dwd_global_rad_hass/blob/main/README.md).

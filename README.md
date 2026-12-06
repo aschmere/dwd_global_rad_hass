@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/aschmere/dwd_global_rad_hass/main/custom_components/dwd_global_rad/brand/dark_logo.png">
+    <img src="https://raw.githubusercontent.com/aschmere/dwd_global_rad_hass/main/custom_components/dwd_global_rad/brand/logo.png" alt="DWD Global Radiation" width="420">
+  </picture>
+</p>
+
 # DWD Global Radiation Home Assistant Integration
 ![GitHub release](https://img.shields.io/github/v/release/aschmere/dwd_global_rad_hass.svg)
 ![License](https://img.shields.io/github/license/aschmere/dwd_global_rad_hass.svg)
@@ -38,6 +45,11 @@ Once Home Assistant has restarted, you can add and configure the `DWD Global Rad
 Alternatively, you can use the button below to start the configuration process directly:
 
 [![Open your Home Assistant instance and start setting up this integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=dwd_global_rad)
+
+## Data Source and Disclaimer
+- **Data source**: Deutscher Wetterdienst (DWD). The integration uses global radiation data that DWD publishes on its [Open Data server](https://opendata.dwd.de). Use of the data is subject to DWD's [terms of use](https://www.dwd.de/copyright).
+- **Unofficial**: This is an independent community project. It is not affiliated with, endorsed by, or supported by Deutscher Wetterdienst. "DWD" is used in the name only to describe where the data comes from.
+- **Logo**: The integration's icon and logo are original artwork made for this project. They are not the DWD logo. Home Assistant 2026.3 or later shows them automatically; on older versions a placeholder is shown.
 
 
 
